@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Boogle Brome</title>
+<style>
+:root{color-scheme:dark;--bg:#101114;--panel:#19181e;--line:#302e37;--muted:#aaa6b4;--accent:#b7a0ff;--orange:#ffb86b}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:#f4f1f8;font:14px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+body{display:flex;flex-direction:column;min-height:0}
+.top{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#17161b;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:8px;font-weight:800;white-space:nowrap;margin-right:6px;letter-spacing:-.4px}
+.logo{display:grid;place-items:center;width:30px;height:30px;border-radius:10px;background:linear-gradient(135deg,#ffb86b,#b7a0ff);color:#16131c;font-size:18px}
+button{border:1px solid var(--line);background:#25232b;color:#eee;border-radius:10px;padding:8px 11px;cursor:pointer;font:inherit}
+button:hover{background:#302d38;border-color:#514a60}
+.address{display:flex;flex:1;min-width:60px;background:#0f0e12;border:1px solid #38343f;border-radius:13px;padding:4px 6px;gap:6px}
+.address input{width:100%;min-width:0;background:transparent;border:0;outline:0;color:#f4f1f8;padding:6px 8px;font:inherit}
+.go{background:var(--accent);color:#17121f;border:0;font-weight:750;padding:8px 16px}
+.go:hover{background:#c7b6ff}
+.shortcuts{display:flex;align-items:center;gap:7px;padding:8px 14px;border-bottom:1px solid var(--line);background:#141318;overflow:auto}
+.shortcut{font-size:12px;color:#c8c3d0;white-space:nowrap;padding:5px 9px;border-radius:8px;cursor:pointer}
+.shortcut:hover{background:#2a2731;color:#fff}
+#stage{flex:1;min-height:0;position:relative}
+#results{height:100%;overflow:auto;padding:clamp(18px,4vw,44px)}
+.home{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:25px}
+.wordmark{font-size:clamp(34px,6vw,56px);font-weight:850;letter-spacing:-2px;margin:0 0 8px}
+.wordmark span{color:var(--orange)}
+.subtitle{color:var(--muted);margin-bottom:25px}
+.homeform{width:min(100%,650px);display:flex;gap:8px;padding:7px;background:#1b1920;border:1px solid #393541;border-radius:18px;box-shadow:0 12px 45px #0004}
+.homeform input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:white;padding:10px;font:inherit}
+.homeform button{border-radius:12px}
+.hint{color:#777280;font-size:12px;margin-top:15px}
+.results-head{max-width:760px;margin:0 auto 20px}
+.results-head h2{margin:0 0 4px;font-size:22px;overflow-wrap:anywhere}
+.small{color:var(--muted);font-size:12px}
+.cards{max-width:760px;margin:auto}
+.card{padding:17px 18px;margin:0 0 12px;border:1px solid var(--line);background:#19171d;border-radius:14px}
+.card a{color:#c4b2ff;font-size:17px;font-weight:700;text-decoration:none;overflow-wrap:anywhere}
+.card a:hover{text-decoration:underline}
+.url{color:#9bba9b;font-size:12px;overflow-wrap:anywhere;margin:4px 0 7px}
+.snippet{color:#c4bfcb}
+.actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.actions button{font-size:12px;padding:6px 10px}
+#frame{display:none;width:100%;height:100%;border:0;background:#fff}
+.status{max-width:760px;margin:20px auto;color:var(--muted)}
+.footer{font-size:11px;color:#716c79;text-align:center;padding:9px;border-top:1px solid #25232b}
+@media(max-width:650px){.brand .name{display:none}.top{gap:5px;padding:8px}.top button{padding:7px 9px}.go{padding:7px 12px}.homeform{flex-wrap:wrap}.homeform button{width:100%}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><div class="logo">b</div><span class="name">Boogle Brome</span></div>
+  <button title="Home" id="homeBtn">⌂</button>
+  <button title="Back" id="backBtn">←</button>
+  <button title="Reload" id="reloadBtn">↻</button>
+  <form class="address" id="addressForm">
+    <input id="address" autocomplete="off" placeholder="Search DuckDuckGo or enter a website">
+  </form>
+  <button class="go" type="submit" form="addressForm">Go</button>
+</header>
+<nav class="shortcuts">
+  <span class="shortcut" data-home>✦ Home</span>
+  <span class="shortcut" data-search="DuckDuckGo">🦆 DuckDuckGo</span>
+  <span class="shortcut" data-url="https://wikipedia.org">Wikipedia</span>
+  <span class="shortcut" data-url="https://archive.org">Internet Archive</span>
+</nav>
+<main id="stage">
+  <section id="results"></section>
+  <iframe id="frame" title="Embedded webpage" referrerpolicy="strict-origin-when-cross-origin"
+    sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-same-origin"></iframe>
+</main>
+<div class="footer">Search powered by DuckDuckGo · Boogle Brome is a web app, not a standalone browser</div>
+<script>
+const results = document.querySelector("#results");
+const frame = document.querySelector("#frame");
+const address = document.querySelector("#address");
+let historyList = [];
+let current = {type:"home", value:""};
+
+function esc(s=""){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function save(state){historyList.push(state);if(historyList.length>80)historyList.shift();current=state;}
+function showHome(push=true){
+  if(push)save({type:"home",value:""});
+  address.value="";
+  frame.style.display="none";results.style.display="block";
+  results.innerHTML=`<div class="home"><h1 class="wordmark">Boogle <span>Brome</span></h1>
+    <div class="subtitle">A little search browser with a big web vibe.</div>
+    <form class="homeform" id="homeForm"><input id="homeQuery" placeholder="Search the web with DuckDuckGo…" autocomplete="off"><button class="go">Search</button></form>
+    <div class="hint">Type a search, or enter a website address above.</div></div>`;
+  document.querySelector("#homeForm").addEventListener("submit",e=>{e.preventDefault();search(document.querySelector("#homeQuery").value)});
+}
+async function search(q,push=true){
+  q=q.trim();if(!q)return;
+  if(push)save({type:"search",value:q});
+  address.value=q;frame.style.display="none";results.style.display="block";
+  results.innerHTML=`<div class="status">Searching DuckDuckGo for <b>${esc(q)}</b>…</div>`;
+  try{
+    const response=await fetch("/api/search?q="+encodeURIComponent(q));
+    const data=await response.json();
+    if(!response.ok)throw new Error(data.error||"Search failed");
+    const cards=data.results.map((r,i)=>`<article class="card">
+      <a href="${esc(r.url)}" data-open="${i}">${esc(r.title)}</a>
+      <div class="url">${esc(r.url)}</div><div class="snippet">${esc(r.snippet)}</div>
+      <div class="actions"><button data-embed="${i}">Open inside</button><button data-new="${i}">Open new tab</button></div>
+    </article>`).join("");
+    results.innerHTML=`<div class="results-head"><h2>${esc(q)}</h2><div class="small">DuckDuckGo results</div></div><div class="cards">${cards||'<div class="card">No results found. Try another search.</div>'}</div>`;
+    results.querySelectorAll("[data-open],[data-embed]").forEach(el=>el.addEventListener("click",e=>{
+      e.preventDefault();const i=Number(el.dataset.open??el.dataset.embed);openSite(data.results[i].url,true);
+    }));
+    results.querySelectorAll("[data-new]").forEach(el=>el.addEventListener("click",()=>{
+      window.open(data.results[Number(el.dataset.new)].url,"_blank","noopener,noreferrer");
+    }));
+  }catch(err){results.innerHTML=`<div class="status">${esc(err.message)}<p>Check that the app is deployed with its Node server.</p></div>`;}
+}
+function normalize(input){
+  input=input.trim();if(!input)return "";
+  if(/^https?:\/\//i.test(input))return input;
+  if(/^[\w-]+(\.[\w-]+)+([/:?#].*)?$/i.test(input))return "https://"+input;
+  return "";
+}
+function openSite(url,push=true){
+  try{const u=new URL(url);if(!["http:","https:"].includes(u.protocol))throw 0;url=u.href;}catch{results.innerHTML='<div class="status">That address is not a valid web URL.</div>';return;}
+  if(push)save({type:"url",value:url});
+  address.value=url;results.style.display="none";frame.style.display="block";frame.src=url;
+}
+function navigate(input=address.value){
+  const url=normalize(input);
+  if(url)openSite(url);else search(input);
+}
+document.querySelector("#addressForm").addEventListener("submit",e=>{e.preventDefault();navigate();});
+document.querySelector("#homeBtn").onclick=()=>showHome();
+document.querySelector("#backBtn").onclick=()=>{
+  if(historyList.length<2)return;
+  historyList.pop();const prev=historyList.pop();
+  if(prev.type==="home")showHome();else if(prev.type==="search")search(prev.value);else openSite(prev.value);
+};
+document.querySelector("#reloadBtn").onclick=()=>{
+  if(current.type==="home")showHome(false);
+  else if(current.type==="search")search(current.value,false);
+  else if(current.type==="url")frame.src=current.value;
+};
+document.querySelectorAll("[data-home]").forEach(el=>el.onclick=()=>showHome());
+document.querySelectorAll("[data-search]").forEach(el=>el.onclick=()=>search(el.dataset.search));
+document.querySelectorAll("[data-url]").forEach(el=>el.onclick=()=>openSite(el.dataset.url));
+showHome();
+</script>
+</body>
+</html>
